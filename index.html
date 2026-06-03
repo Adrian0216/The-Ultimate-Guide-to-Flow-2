@@ -1,0 +1,1446 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Flow State — The Complete Guide</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,700;0,900;1,400;1,700&family=DM+Sans:wght@300;400;500&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet" />
+<style>
+  /* ─── TOKENS ─────────────────────────────────────────────── */
+  :root {
+    --ink:     #0e0e0e;
+    --cream:   #f5f0e8;
+    --warm:    #ede6d6;
+    --accent:  #c8601a;
+    --gold:    #d4a843;
+    --teal:    #1a6b6b;
+    --muted:   #6b6358;
+    --card-bg: #ffffff;
+    --border:  #d8d0c0;
+    --radius:  12px;
+    --max:     860px;
+    --serif:   'Playfair Display', Georgia, serif;
+    --sans:    'DM Sans', system-ui, sans-serif;
+    --mono:    'DM Mono', monospace;
+  }
+
+  /* ─── RESET & BASE ────────────────────────────────────────── */
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  html { scroll-behavior: smooth; font-size: 16px; }
+  body {
+    font-family: var(--sans);
+    background: var(--cream);
+    color: var(--ink);
+    line-height: 1.75;
+    overflow-x: hidden;
+  }
+
+  /* ─── PROGRESS BAR ────────────────────────────────────────── */
+  #progress-bar {
+    position: fixed; top: 0; left: 0; height: 3px;
+    background: linear-gradient(90deg, var(--accent), var(--gold));
+    width: 0%; z-index: 1000;
+    transition: width 0.1s linear;
+  }
+
+  /* ─── NAV ─────────────────────────────────────────────────── */
+  nav {
+    position: fixed; top: 3px; left: 0; right: 0; z-index: 999;
+    background: rgba(245,240,232,0.92);
+    backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 0 clamp(1rem, 5vw, 3rem);
+    height: 56px;
+  }
+  .nav-logo {
+    font-family: var(--serif);
+    font-size: 1.1rem;
+    font-style: italic;
+    color: var(--accent);
+    letter-spacing: 0.02em;
+    text-decoration: none;
+  }
+  .nav-links {
+    display: flex; gap: 1.5rem; list-style: none;
+  }
+  .nav-links a {
+    font-size: 0.8rem;
+    font-weight: 500;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--muted);
+    text-decoration: none;
+    transition: color .2s;
+  }
+  .nav-links a:hover { color: var(--accent); }
+
+  .hamburger {
+    display: none;
+    flex-direction: column; gap: 5px;
+    cursor: pointer; border: none; background: none; padding: 4px;
+  }
+  .hamburger span {
+    display: block; width: 22px; height: 2px;
+    background: var(--ink); border-radius: 2px;
+    transition: transform .3s, opacity .3s;
+  }
+  .hamburger.open span:nth-child(1) { transform: translateY(7px) rotate(45deg); }
+  .hamburger.open span:nth-child(2) { opacity: 0; }
+  .hamburger.open span:nth-child(3) { transform: translateY(-7px) rotate(-45deg); }
+
+  .mobile-menu {
+    display: none;
+    position: fixed; top: 59px; left: 0; right: 0;
+    background: var(--cream);
+    border-bottom: 1px solid var(--border);
+    z-index: 998; padding: 1rem 2rem 1.5rem;
+    flex-direction: column; gap: 1rem;
+  }
+  .mobile-menu.open { display: flex; }
+  .mobile-menu a {
+    font-size: 0.9rem; font-weight: 500;
+    text-transform: uppercase; letter-spacing: 0.08em;
+    color: var(--muted); text-decoration: none;
+  }
+  .mobile-menu a:hover { color: var(--accent); }
+
+  @media (max-width: 680px) {
+    .nav-links { display: none; }
+    .hamburger { display: flex; }
+  }
+
+  /* ─── HERO ────────────────────────────────────────────────── */
+  .hero {
+    min-height: 100vh;
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    text-align: center;
+    padding: 6rem 2rem 4rem;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .hero::before {
+    content: '';
+    position: absolute; inset: 0;
+    background:
+      radial-gradient(ellipse 80% 60% at 50% 30%, rgba(200,96,26,.08) 0%, transparent 70%),
+      radial-gradient(ellipse 60% 40% at 80% 70%, rgba(26,107,107,.06) 0%, transparent 60%);
+    pointer-events: none;
+  }
+
+  .hero-eyebrow {
+    font-family: var(--mono);
+    font-size: 0.75rem;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin-bottom: 1.5rem;
+    opacity: 0;
+    animation: fadeUp .8s .2s forwards;
+  }
+
+  .hero h1 {
+    font-family: var(--serif);
+    font-size: clamp(3.5rem, 10vw, 8rem);
+    font-weight: 900;
+    line-height: 0.95;
+    letter-spacing: -0.02em;
+    margin-bottom: 1.5rem;
+    opacity: 0;
+    animation: fadeUp .8s .35s forwards;
+  }
+
+  .hero h1 em {
+    font-style: italic;
+    color: var(--accent);
+    display: block;
+  }
+
+  .hero-sub {
+    max-width: 560px;
+    font-size: 1.1rem;
+    color: var(--muted);
+    line-height: 1.7;
+    margin-bottom: 2.5rem;
+    opacity: 0;
+    animation: fadeUp .8s .5s forwards;
+  }
+
+  .hero-cta {
+    display: inline-flex; align-items: center; gap: .6rem;
+    background: var(--accent);
+    color: #fff;
+    text-decoration: none;
+    font-weight: 500;
+    font-size: 0.9rem;
+    letter-spacing: 0.04em;
+    padding: .85rem 2rem;
+    border-radius: 100px;
+    transition: background .2s, transform .2s;
+    opacity: 0;
+    animation: fadeUp .8s .65s forwards;
+  }
+  .hero-cta:hover { background: #a84d12; transform: translateY(-2px); }
+
+  .hero-scroll {
+    position: absolute; bottom: 2rem; left: 50%;
+    transform: translateX(-50%);
+    font-family: var(--mono); font-size: 0.7rem;
+    letter-spacing: 0.15em; color: var(--muted);
+    display: flex; flex-direction: column; align-items: center; gap: .5rem;
+    opacity: 0; animation: fadeUp .8s 1s forwards;
+  }
+  .hero-scroll::after {
+    content: '';
+    width: 1px; height: 40px;
+    background: linear-gradient(to bottom, var(--muted), transparent);
+    animation: scrollPulse 2s infinite;
+  }
+
+  /* ─── MAIN CONTENT ────────────────────────────────────────── */
+  main { max-width: var(--max); margin: 0 auto; padding: 0 clamp(1.25rem, 5vw, 2rem); }
+
+  /* ─── SECTION HEADERS ─────────────────────────────────────── */
+  .section-tag {
+    display: inline-block;
+    font-family: var(--mono);
+    font-size: 0.7rem;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--accent);
+    background: rgba(200,96,26,.08);
+    border: 1px solid rgba(200,96,26,.2);
+    border-radius: 100px;
+    padding: .25rem .8rem;
+    margin-bottom: 1rem;
+  }
+
+  .section-heading {
+    font-family: var(--serif);
+    font-size: clamp(2rem, 5vw, 3rem);
+    font-weight: 700;
+    line-height: 1.15;
+    letter-spacing: -0.02em;
+    margin-bottom: 1.25rem;
+  }
+
+  .section-lead {
+    font-size: 1.1rem;
+    color: var(--muted);
+    max-width: 640px;
+    margin-bottom: 2.5rem;
+    line-height: 1.75;
+  }
+
+  /* ─── DIVIDER ─────────────────────────────────────────────── */
+  .divider {
+    border: none;
+    border-top: 1px solid var(--border);
+    margin: 5rem 0;
+  }
+
+  /* ─── CARDS ───────────────────────────────────────────────── */
+  .cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 1.25rem;
+    margin-bottom: 2rem;
+  }
+
+  .card {
+    background: var(--card-bg);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 1.75rem;
+    transition: transform .25s, box-shadow .25s;
+    cursor: default;
+    position: relative;
+    overflow: hidden;
+  }
+  .card::before {
+    content: '';
+    position: absolute; top: 0; left: 0; right: 0; height: 3px;
+    background: linear-gradient(90deg, var(--accent), var(--gold));
+    transform: scaleX(0); transform-origin: left;
+    transition: transform .3s;
+  }
+  .card:hover { transform: translateY(-4px); box-shadow: 0 12px 32px rgba(0,0,0,.08); }
+  .card:hover::before { transform: scaleX(1); }
+
+  .card-icon { font-size: 2rem; margin-bottom: .75rem; }
+  .card h3 { font-family: var(--serif); font-size: 1.25rem; margin-bottom: .6rem; }
+  .card p { font-size: 0.9rem; color: var(--muted); line-height: 1.65; }
+
+  /* ─── QUOTE CALLOUT ───────────────────────────────────────── */
+  .callout {
+    background: var(--ink);
+    color: var(--cream);
+    border-radius: var(--radius);
+    padding: 2.5rem clamp(1.5rem, 5vw, 3rem);
+    margin: 2rem 0;
+    position: relative;
+    overflow: hidden;
+  }
+  .callout::before {
+    content: '\201C';
+    position: absolute; top: -1rem; left: 1rem;
+    font-family: var(--serif);
+    font-size: 10rem;
+    color: rgba(255,255,255,.05);
+    line-height: 1;
+    pointer-events: none;
+  }
+  .callout blockquote {
+    font-family: var(--serif);
+    font-size: clamp(1.15rem, 2.5vw, 1.5rem);
+    font-style: italic;
+    line-height: 1.5;
+    margin-bottom: 1rem;
+    position: relative;
+  }
+  .callout cite {
+    font-family: var(--mono);
+    font-size: 0.75rem;
+    letter-spacing: 0.1em;
+    color: var(--gold);
+    text-transform: uppercase;
+    font-style: normal;
+  }
+
+  /* ─── TIMELINE (HOW TO ENTER) ─────────────────────────────── */
+  .timeline { position: relative; padding-left: 2rem; }
+  .timeline::before {
+    content: '';
+    position: absolute; top: 0; left: .5rem; bottom: 0; width: 2px;
+    background: linear-gradient(to bottom, var(--accent), var(--teal), var(--gold));
+    border-radius: 2px;
+  }
+  .timeline-item {
+    position: relative; margin-bottom: 2.5rem;
+  }
+  .timeline-item::before {
+    content: '';
+    position: absolute; left: -1.7rem; top: .3rem;
+    width: 14px; height: 14px;
+    border-radius: 50%;
+    background: var(--accent);
+    border: 3px solid var(--cream);
+    box-shadow: 0 0 0 2px var(--accent);
+  }
+  .timeline-item h3 {
+    font-family: var(--serif); font-size: 1.2rem;
+    margin-bottom: .4rem;
+  }
+  .timeline-item p { font-size: 0.93rem; color: var(--muted); }
+  .timeline-item .example-chip {
+    display: inline-block;
+    font-family: var(--mono); font-size: 0.72rem;
+    letter-spacing: .08em;
+    background: rgba(26,107,107,.08);
+    border: 1px solid rgba(26,107,107,.2);
+    color: var(--teal);
+    border-radius: 100px;
+    padding: .2rem .7rem;
+    margin-top: .5rem;
+  }
+
+  /* ─── PERSON CARDS ────────────────────────────────────────── */
+  .person-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+    gap: 1.25rem;
+  }
+  .person-card {
+    background: var(--card-bg);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 1.5rem;
+    transition: transform .25s, box-shadow .25s;
+  }
+  .person-card:hover { transform: translateY(-4px); box-shadow: 0 12px 32px rgba(0,0,0,.08); }
+  .person-card .avatar {
+    width: 56px; height: 56px;
+    border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 1.5rem;
+    margin-bottom: 1rem;
+  }
+  .person-card h3 { font-family: var(--serif); font-size: 1.1rem; margin-bottom: .2rem; }
+  .person-card .role {
+    font-family: var(--mono); font-size: 0.72rem;
+    letter-spacing: .08em; text-transform: uppercase;
+    color: var(--accent); margin-bottom: .75rem;
+  }
+  .person-card p { font-size: 0.875rem; color: var(--muted); line-height: 1.65; }
+
+  /* ─── ACCORDION ───────────────────────────────────────────── */
+  .accordion { display: flex; flex-direction: column; gap: .75rem; }
+  .accordion-item {
+    background: var(--card-bg);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    overflow: hidden;
+  }
+  .accordion-trigger {
+    width: 100%; background: none; border: none; cursor: pointer;
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 1.25rem 1.5rem;
+    font-family: var(--serif); font-size: 1.05rem;
+    font-weight: 700; text-align: left;
+    color: var(--ink);
+    transition: background .2s;
+  }
+  .accordion-trigger:hover { background: var(--warm); }
+  .accordion-trigger .chevron {
+    width: 20px; height: 20px; flex-shrink: 0;
+    display: flex; align-items: center; justify-content: center;
+    color: var(--muted);
+    transition: transform .3s;
+  }
+  .accordion-trigger.open .chevron { transform: rotate(180deg); }
+  .accordion-body {
+    display: none;
+    padding: 0 1.5rem 1.25rem;
+    font-size: 0.925rem;
+    color: var(--muted);
+    line-height: 1.75;
+  }
+  .accordion-body.open { display: block; }
+  .accordion-body ul { padding-left: 1.2rem; margin-top: .5rem; }
+  .accordion-body li { margin-bottom: .35rem; }
+
+  /* ─── CHECKLIST ───────────────────────────────────────────── */
+  .checklist { list-style: none; display: flex; flex-direction: column; gap: .6rem; }
+  .checklist li {
+    display: flex; align-items: flex-start; gap: .75rem;
+    background: var(--card-bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 1rem 1.25rem;
+    font-size: 0.93rem;
+    cursor: pointer;
+    transition: background .2s, border-color .2s;
+    user-select: none;
+  }
+  .checklist li.checked {
+    background: rgba(26,107,107,.05);
+    border-color: rgba(26,107,107,.3);
+    color: var(--teal);
+  }
+  .checklist li .check-box {
+    width: 20px; height: 20px; flex-shrink: 0;
+    border: 2px solid var(--border);
+    border-radius: 4px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: .8rem; color: var(--teal);
+    transition: border-color .2s, background .2s;
+  }
+  .checklist li.checked .check-box {
+    border-color: var(--teal);
+    background: rgba(26,107,107,.12);
+  }
+
+  /* ─── RECOVERY STEPS ─────────────────────────────────────── */
+  .step-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 1.25rem;
+  }
+  .step-card {
+    background: var(--card-bg);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 1.5rem 1.25rem;
+    text-align: center;
+    transition: transform .25s;
+  }
+  .step-card:hover { transform: translateY(-3px); }
+  .step-card .step-num {
+    font-family: var(--serif); font-size: 2.5rem;
+    font-weight: 900; color: rgba(200,96,26,.15);
+    line-height: 1; margin-bottom: .5rem;
+  }
+  .step-card h3 { font-family: var(--serif); font-size: 1rem; margin-bottom: .4rem; }
+  .step-card p { font-size: 0.85rem; color: var(--muted); }
+
+  /* ─── ACHIEVING PEOPLE SECTION ────────────────────────────── */
+  .achievers-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(270px, 1fr));
+    gap: 1.25rem;
+  }
+  .achiever-card {
+    background: var(--ink);
+    color: var(--cream);
+    border-radius: var(--radius);
+    padding: 1.75rem;
+    position: relative;
+    overflow: hidden;
+    transition: transform .25s;
+  }
+  .achiever-card:hover { transform: translateY(-4px); }
+  .achiever-card::after {
+    content: '';
+    position: absolute; bottom: 0; right: 0;
+    width: 80px; height: 80px;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(212,168,67,.2), transparent 70%);
+    pointer-events: none;
+  }
+  .achiever-card h3 { font-family: var(--serif); font-size: 1.15rem; margin-bottom: .2rem; }
+  .achiever-card .field {
+    font-family: var(--mono); font-size: .7rem;
+    letter-spacing: .1em; text-transform: uppercase;
+    color: var(--gold); margin-bottom: .75rem;
+  }
+  .achiever-card p { font-size: 0.875rem; color: rgba(245,240,232,.7); line-height: 1.65; }
+
+  /* ─── INTERACTIVE QUIZ ────────────────────────────────────── */
+  .quiz-wrap {
+    background: var(--card-bg);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 2rem;
+  }
+  .quiz-q { font-family: var(--serif); font-size: 1.1rem; margin-bottom: 1rem; }
+  .quiz-options { display: flex; flex-direction: column; gap: .6rem; }
+  .quiz-opt {
+    background: var(--warm);
+    border: 1.5px solid var(--border);
+    border-radius: 8px;
+    padding: .85rem 1.25rem;
+    cursor: pointer;
+    font-size: 0.9rem;
+    transition: background .2s, border-color .2s;
+    text-align: left;
+  }
+  .quiz-opt:hover { border-color: var(--accent); background: rgba(200,96,26,.06); }
+  .quiz-opt.correct { border-color: var(--teal); background: rgba(26,107,107,.08); color: var(--teal); }
+  .quiz-opt.wrong { border-color: #c0392b; background: rgba(192,57,43,.06); color: #c0392b; }
+  .quiz-feedback {
+    display: none;
+    margin-top: 1rem; padding: 1rem 1.25rem;
+    border-radius: 8px;
+    font-size: 0.9rem;
+  }
+  .quiz-feedback.show { display: block; }
+  .quiz-feedback.good { background: rgba(26,107,107,.08); color: var(--teal); }
+  .quiz-feedback.bad { background: rgba(192,57,43,.06); color: #c0392b; }
+  .quiz-next {
+    margin-top: 1rem;
+    display: none;
+    background: var(--accent); color: #fff;
+    border: none; border-radius: 100px;
+    padding: .7rem 1.5rem; cursor: pointer;
+    font-family: var(--sans); font-size: 0.85rem; font-weight: 500;
+    letter-spacing: .04em;
+    transition: background .2s;
+  }
+  .quiz-next.show { display: inline-block; }
+  .quiz-next:hover { background: #a84d12; }
+  .quiz-score {
+    display: none; text-align: center; padding: 1.5rem 0;
+  }
+  .quiz-score.show { display: block; }
+  .quiz-score .score-num {
+    font-family: var(--serif); font-size: 3.5rem;
+    font-weight: 900; color: var(--accent);
+  }
+  .quiz-score p { color: var(--muted); font-size: 0.9rem; margin-top: .5rem; }
+  .quiz-restart {
+    margin-top: 1rem;
+    background: var(--ink); color: var(--cream);
+    border: none; border-radius: 100px;
+    padding: .7rem 1.5rem; cursor: pointer;
+    font-family: var(--sans); font-size: 0.85rem; font-weight: 500;
+    transition: background .2s;
+  }
+  .quiz-restart:hover { background: #2a2a2a; }
+
+  /* ─── FOOTER ──────────────────────────────────────────────── */
+  footer {
+    text-align: center;
+    padding: 4rem 2rem;
+    border-top: 1px solid var(--border);
+    margin-top: 5rem;
+    font-size: 0.82rem;
+    color: var(--muted);
+    line-height: 1.8;
+  }
+  footer strong { color: var(--ink); }
+
+  /* ─── ANIMATIONS ──────────────────────────────────────────── */
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(24px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes scrollPulse {
+    0%, 100% { opacity: .6; transform: scaleY(1); }
+    50%       { opacity: 1; transform: scaleY(1.1); }
+  }
+
+  .reveal {
+    opacity: 0; transform: translateY(30px);
+    transition: opacity .65s ease, transform .65s ease;
+  }
+  .reveal.visible { opacity: 1; transform: none; }
+
+  /* ─── MISC ────────────────────────────────────────────────── */
+  section { padding: 5rem 0; }
+  strong { color: var(--ink); }
+
+  .tag-row { display: flex; flex-wrap: wrap; gap: .5rem; margin-bottom: 1.5rem; }
+  .tag {
+    font-family: var(--mono); font-size: 0.7rem;
+    letter-spacing: .1em; text-transform: uppercase;
+    background: var(--warm);
+    border: 1px solid var(--border);
+    border-radius: 100px;
+    padding: .2rem .75rem;
+    color: var(--muted);
+  }
+
+  .two-col {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 2rem;
+    align-items: start;
+  }
+  @media (max-width: 640px) { .two-col { grid-template-columns: 1fr; } }
+
+  .infobox {
+    background: rgba(212,168,67,.08);
+    border: 1px solid rgba(212,168,67,.25);
+    border-radius: var(--radius);
+    padding: 1.25rem 1.5rem;
+    margin: 1.5rem 0;
+    font-size: 0.9rem;
+    color: var(--ink);
+  }
+  .infobox strong { color: var(--accent); }
+
+  .back-top {
+    position: fixed; bottom: 2rem; right: 2rem;
+    background: var(--ink); color: var(--cream);
+    border: none; border-radius: 50%;
+    width: 44px; height: 44px;
+    cursor: pointer; font-size: 1.1rem;
+    display: flex; align-items: center; justify-content: center;
+    box-shadow: 0 4px 16px rgba(0,0,0,.15);
+    transition: background .2s, transform .2s, opacity .3s;
+    opacity: 0; pointer-events: none;
+  }
+  .back-top.show { opacity: 1; pointer-events: auto; }
+  .back-top:hover { background: var(--accent); transform: translateY(-3px); }
+</style>
+</head>
+<body>
+
+<!-- ── PROGRESS BAR ─────────────────────────────────────── -->
+<div id="progress-bar"></div>
+
+<!-- ── NAV ──────────────────────────────────────────────── -->
+<nav>
+  <a class="nav-logo" href="#hero">Flow State</a>
+  <ul class="nav-links">
+    <li><a href="#what">What</a></li>
+    <li><a href="#why">Why</a></li>
+    <li><a href="#enter">Enter</a></li>
+    <li><a href="#maintain">Maintain</a></li>
+    <li><a href="#recover">Recover</a></li>
+    <li><a href="#achievers">Achievers</a></li>
+    <li><a href="#quiz">Quiz</a></li>
+  </ul>
+  <button class="hamburger" id="hamburger" aria-label="Menu">
+    <span></span><span></span><span></span>
+  </button>
+</nav>
+
+<div class="mobile-menu" id="mobile-menu">
+  <a href="#what">What is Flow</a>
+  <a href="#why">Why Practice It</a>
+  <a href="#enter">How to Enter</a>
+  <a href="#maintain">How to Maintain</a>
+  <a href="#recover">How to Recover</a>
+  <a href="#achievers">High Achievers</a>
+  <a href="#quiz">Quick Quiz</a>
+</div>
+
+<!-- ── HERO ─────────────────────────────────────────────── -->
+<section class="hero" id="hero">
+  <p class="hero-eyebrow">The Complete Guide</p>
+  <h1>The Art of<em>Flow</em></h1>
+  <p class="hero-sub">
+    The peak mental state where you perform at your best, feel most alive,
+    and lose all sense of time. Learn what it is, why it matters, and
+    exactly how to step into it — every day.
+  </p>
+  <a class="hero-cta" href="#what">Start Reading ↓</a>
+  <div class="hero-scroll">scroll</div>
+</section>
+
+<main>
+
+<!-- ═══════════════════════════════════════════════════════
+     SECTION 1 — WHAT IS FLOW
+═══════════════════════════════════════════════════════ -->
+<section id="what">
+  <div class="reveal">
+    <span class="section-tag">01 — What is Flow</span>
+    <h2 class="section-heading">The State of Effortless Excellence</h2>
+    <p class="section-lead">
+      Flow is a mental state of complete absorption in a challenging activity —
+      where skill and challenge perfectly match and everything clicks into place.
+      It was formally named by psychologist <strong>Mihaly Csikszentmihalyi</strong>
+      (pronounced "cheeks-sent-me-high") after decades of research studying happiness
+      and optimal human performance.
+    </p>
+  </div>
+
+  <div class="callout reveal">
+    <blockquote>
+      "Flow is being completely involved in an activity for its own sake. The ego falls away.
+      Time flies. Every action, movement, and thought follows inevitably from the previous one."
+    </blockquote>
+    <cite>— Mihaly Csikszentmihalyi, Psychologist &amp; Flow Researcher</cite>
+  </div>
+
+  <div class="reveal">
+    <h3 style="font-family:var(--serif);font-size:1.4rem;margin-bottom:1.25rem;">
+      The 8 Core Characteristics of Flow
+    </h3>
+    <p style="font-size:.93rem;color:var(--muted);margin-bottom:1.5rem;">
+      Csikszentmihalyi identified these defining features. Tap any card to explore further.
+    </p>
+    <div class="cards">
+      <div class="card">
+        <div class="card-icon">🎯</div>
+        <h3>Complete Concentration</h3>
+        <p>Your full attention locks onto the task. There is no mental bandwidth left for worries, regrets, or distractions — only this moment, this action.</p>
+      </div>
+      <div class="card">
+        <div class="card-icon">⚖️</div>
+        <h3>Challenge–Skill Balance</h3>
+        <p>The task is hard enough to stretch you but not so hard it overwhelms. A surgeon performing a complex procedure, a musician playing a difficult piece — both walk this edge.</p>
+      </div>
+      <div class="card">
+        <div class="card-icon">🎮</div>
+        <h3>Clear Goals</h3>
+        <p>You know exactly what you're doing and why. A chess player knows the objective; a coder knows the bug to fix. Ambiguity breaks flow.</p>
+      </div>
+      <div class="card">
+        <div class="card-icon">⚡</div>
+        <h3>Immediate Feedback</h3>
+        <p>You receive instant signals — a note sounds right, the code compiles, the basketball swishes. Feedback lets you course-correct in real time.</p>
+      </div>
+      <div class="card">
+        <div class="card-icon">🚿</div>
+        <h3>Loss of Self-Consciousness</h3>
+        <p>The inner critic goes quiet. You stop worrying about how you look or what others think. Athletes call this "being in the zone" — the ego dissolves into the activity.</p>
+      </div>
+      <div class="card">
+        <div class="card-icon">⏳</div>
+        <h3>Distorted Time Perception</h3>
+        <p>Hours feel like minutes. Or a single moment stretches. Time bends to your experience — you emerge from flow surprised that hours have passed.</p>
+      </div>
+      <div class="card">
+        <div class="card-icon">🌊</div>
+        <h3>Sense of Control</h3>
+        <p>You feel in command — not reckless, but deeply capable. A rock climber mid-route, a speaker who owns the room. There is no fear of failure, only confident action.</p>
+      </div>
+      <div class="card">
+        <div class="card-icon">💎</div>
+        <h3>Intrinsic Reward</h3>
+        <p>The activity becomes its own reward (autotelic experience). You're not doing it for money or approval — the doing itself is deeply satisfying.</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="infobox reveal">
+    <strong>The Flow Channel:</strong> Flow lives in the sweet spot between anxiety (too hard) and boredom (too easy).
+    If the task overwhelms you, your skill needs to grow. If it bores you, the challenge needs to increase.
+    Csikszentmihalyi called this narrow band "the flow channel."
+  </div>
+
+  <div class="reveal" style="margin-top:2.5rem;">
+    <h3 style="font-family:var(--serif);font-size:1.4rem;margin-bottom:1.25rem;">Real People Experiencing Flow</h3>
+    <div class="person-grid">
+      <div class="person-card">
+        <div class="avatar" style="background:rgba(200,96,26,.1)">🏊</div>
+        <h3>Michael Phelps</h3>
+        <div class="role">Olympic Swimmer</div>
+        <p>Phelps described moments in competition where the race would "almost slow down" — his mind so locked in that every stroke felt automatic and inevitable, even in the loudest arenas.</p>
+      </div>
+      <div class="person-card">
+        <div class="avatar" style="background:rgba(26,107,107,.1)">🎸</div>
+        <h3>Eric Clapton</h3>
+        <div class="role">Guitarist</div>
+        <p>Clapton described certain performances where he felt "like the music was playing me" — his hands moving of their own accord, the melody emerging without conscious effort.</p>
+      </div>
+      <div class="person-card">
+        <div class="avatar" style="background:rgba(212,168,67,.12)">✍️</div>
+        <h3>Stephen King</h3>
+        <div class="role">Author</div>
+        <p>King writes 2,000 words every single day. He has described sessions where characters "take over" — he becomes a transcriptionist for a story that seems to write itself through him.</p>
+      </div>
+      <div class="person-card">
+        <div class="avatar" style="background:rgba(200,96,26,.1)">♟️</div>
+        <h3>Magnus Carlsen</h3>
+        <div class="role">World Chess Champion</div>
+        <p>Carlsen has spoken about states in chess where calculations feel effortless — deep patterns becoming visible as if the board is transparent, many moves ahead becoming obvious.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<hr class="divider" />
+
+<!-- ═══════════════════════════════════════════════════════
+     SECTION 2 — WHY PRACTICE FLOW
+═══════════════════════════════════════════════════════ -->
+<section id="why">
+  <div class="reveal">
+    <span class="section-tag">02 — Why Practice Flow</span>
+    <h2 class="section-heading">The Most Powerful Multiplier of Human Performance</h2>
+    <p class="section-lead">
+      Flow isn't just a pleasant feeling. Research from McKinsey &amp; Company found that
+      top executives reported being <strong>5× more productive</strong> in flow than outside it.
+      The benefits touch every dimension of wellbeing and output.
+    </p>
+  </div>
+
+  <div class="two-col reveal">
+    <div>
+      <h3 style="font-family:var(--serif);font-size:1.3rem;margin-bottom:1rem;">Performance Benefits</h3>
+      <div class="accordion">
+        <div class="accordion-item">
+          <button class="accordion-trigger" onclick="toggleAccordion(this)">
+            🚀 Massive productivity gains
+            <span class="chevron">▾</span>
+          </button>
+          <div class="accordion-body">
+            A 10-year McKinsey study found executives in flow were up to 500% more productive.
+            DARPA-funded research showed soldiers in flow states learned new skills
+            <strong>490% faster</strong> than normal. The brain in flow releases a cocktail of
+            neurochemicals — norepinephrine, dopamine, anandamide, serotonin, endorphins —
+            simultaneously, making pattern recognition and learning dramatically faster.
+          </div>
+        </div>
+        <div class="accordion-item">
+          <button class="accordion-trigger" onclick="toggleAccordion(this)">
+            🧠 Enhanced creativity
+            <span class="chevron">▾</span>
+          </button>
+          <div class="accordion-body">
+            Flow triggers <em>transient hypofrontality</em> — the prefrontal cortex
+            (self-critic, rule-follower) partially deactivates, while pattern recognition and
+            associative thinking explode. The result: unusual connections form more freely.
+            Many of history's greatest creative breakthroughs happened in flow states.
+          </div>
+        </div>
+        <div class="accordion-item">
+          <button class="accordion-trigger" onclick="toggleAccordion(this)">
+            📚 Accelerated learning
+            <span class="chevron">▾</span>
+          </button>
+          <div class="accordion-body">
+            Flow amplifies neuroplasticity. The neurochemical BDNF (brain-derived neurotrophic
+            factor) surges, making synaptic connections form faster. Skills practiced in flow
+            states consolidate more deeply. A pianist in flow learns a passage faster than one
+            grinding through it without engagement.
+          </div>
+        </div>
+      </div>
+    </div>
+    <div>
+      <h3 style="font-family:var(--serif);font-size:1.3rem;margin-bottom:1rem;">Wellbeing Benefits</h3>
+      <div class="accordion">
+        <div class="accordion-item">
+          <button class="accordion-trigger" onclick="toggleAccordion(this)">
+            😌 Deep happiness &amp; meaning
+            <span class="chevron">▾</span>
+          </button>
+          <div class="accordion-body">
+            Csikszentmihalyi's landmark research across cultures found that flow was the
+            most universally reported source of deep satisfaction — more than passive
+            leisure, wealth, or social status. People in flow-rich lives report greater
+            life satisfaction and sense of purpose.
+          </div>
+        </div>
+        <div class="accordion-item">
+          <button class="accordion-trigger" onclick="toggleAccordion(this)">
+            🛡️ Stress reduction
+            <span class="chevron">▾</span>
+          </button>
+          <div class="accordion-body">
+            In flow, the stress hormone cortisol drops while pleasure chemicals rise.
+            Regular flow practice has been linked to reduced anxiety, depression, and burnout.
+            Rather than escaping problems, flow gives you the capacity and clarity to
+            solve them — then leaves you energized, not drained.
+          </div>
+        </div>
+        <div class="accordion-item">
+          <button class="accordion-trigger" onclick="toggleAccordion(this)">
+            ✨ Sense of aliveness
+            <span class="chevron">▾</span>
+          </button>
+          <div class="accordion-body">
+            Flow is the opposite of going through the motions. Rock climber Alex Honnold,
+            mountaineer Reinhold Messner, and countless artists describe their flow-heavy
+            pursuits as when they feel most alive — most fully themselves. Csikszentmihalyi
+            argued flow is the closest humans come to their highest potential.
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="callout reveal" style="margin-top:2.5rem;">
+    <blockquote>
+      "The best moments in our lives are not the passive, receptive, relaxing times —
+      the best moments usually occur when a person's body or mind is stretched to its
+      limits in a voluntary effort to accomplish something difficult and worthwhile."
+    </blockquote>
+    <cite>— Mihaly Csikszentmihalyi, Flow: The Psychology of Optimal Experience</cite>
+  </div>
+</section>
+
+<hr class="divider" />
+
+<!-- ═══════════════════════════════════════════════════════
+     SECTION 3 — HOW TO ENTER FLOW
+═══════════════════════════════════════════════════════ -->
+<section id="enter">
+  <div class="reveal">
+    <span class="section-tag">03 — How to Enter Flow</span>
+    <h2 class="section-heading">The Six Conditions That Open the Door</h2>
+    <p class="section-lead">
+      Flow can't be forced — but it can be engineered. Set these six conditions right
+      and flow becomes almost inevitable. Think of them as a pre-flight checklist.
+    </p>
+  </div>
+
+  <div class="timeline reveal">
+
+    <div class="timeline-item">
+      <h3>1. Eliminate Distractions — Ruthlessly</h3>
+      <p>
+        The brain needs unbroken attention to enter flow. Notifications, open tabs, ambient
+        chatter — all of these pull you out before you even begin. Put your phone in another
+        room. Use website blockers. Tell people you're unavailable. Studies show it takes
+        an average of <strong>23 minutes</strong> to fully regain focus after an interruption.
+      </p>
+      <span class="example-chip">✦ Bill Gates takes annual "Think Weeks" — alone in a cabin, no staff, no phone.</span>
+    </div>
+
+    <div class="timeline-item">
+      <h3>2. Define One Clear, Specific Goal</h3>
+      <p>
+        Flow requires knowing exactly what you're trying to do. Vague goals ("work on my project")
+        create cognitive friction. Specific goals ("write the conclusion section, 400 words,
+        in the next 90 minutes") give the mind a clear target to lock onto.
+      </p>
+      <span class="example-chip">✦ Olympic runners like Eliud Kipchoge set micro-goals for each training segment.</span>
+    </div>
+
+    <div class="timeline-item">
+      <h3>3. Match Challenge to Skill — The Sweet Spot</h3>
+      <p>
+        The task must be <em>slightly</em> beyond your comfort zone — challenging enough to fully
+        engage you, not so hard it triggers anxiety. A beginner pianist shouldn't attempt Rachmaninoff;
+        a master shouldn't play "Twinkle Twinkle." Calibrate the difficulty to your current level.
+      </p>
+      <span class="example-chip">✦ Serena Williams always trained at the edge of her capability, even against sparring partners set to challenge her.</span>
+    </div>
+
+    <div class="timeline-item">
+      <h3>4. Create a Flow Ritual (Trigger Routine)</h3>
+      <p>
+        Repeated pre-work rituals signal your brain: "flow time." Over time, the ritual itself
+        triggers the neurochemical shift. This could be: making a specific drink, putting on
+        certain music, sitting in a particular chair, a breathing exercise — done consistently
+        before your deep work.
+      </p>
+      <span class="example-chip">✦ Maya Angelou booked a hotel room every morning to write — the ritual of arriving primed her creative mind.</span>
+    </div>
+
+    <div class="timeline-item">
+      <h3>5. Build in Immediate Feedback Loops</h3>
+      <p>
+        Set up your work so you get signals quickly. A writer might read each paragraph aloud
+        immediately. A programmer might run tests after each function. A designer might show
+        drafts to a colleague. Instant feedback keeps the brain calibrated and engaged.
+      </p>
+      <span class="example-chip">✦ Pixar's "dailies" — daily screenings of raw footage — give animators instant feedback to iterate from.</span>
+    </div>
+
+    <div class="timeline-item">
+      <h3>6. Allow 15–20 Minutes of Discomfort First</h3>
+      <p>
+        Flow doesn't arrive instantly — it takes approximately 15–20 minutes of focused struggle
+        before the state clicks. Most people quit during this uncomfortable ramp-up phase.
+        Knowing this is normal changes everything: push through, and the resistance melts.
+      </p>
+      <span class="example-chip">✦ Author Victor Hugo reportedly locked his clothes away in a chest so he couldn't leave his study until he'd written for hours.</span>
+    </div>
+
+  </div>
+
+  <div class="infobox reveal">
+    <strong>Pro Tip — Flow Trigger Stack:</strong> Combine multiple triggers: physical (standing desk),
+    environmental (dedicated room), mental (journaling intentions), social (accountability partner),
+    and creative (novel challenge). The more triggers you stack, the faster and deeper you enter flow.
+  </div>
+</section>
+
+<hr class="divider" />
+
+<!-- ═══════════════════════════════════════════════════════
+     SECTION 4 — HOW TO MAINTAIN FLOW
+═══════════════════════════════════════════════════════ -->
+<section id="maintain">
+  <div class="reveal">
+    <span class="section-tag">04 — How to Maintain Flow</span>
+    <h2 class="section-heading">Keep the Current Running</h2>
+    <p class="section-lead">
+      Entering flow is only half the challenge — maintaining it requires active management.
+      Here are the key strategies to sustain it. Use this as your ongoing checklist.
+    </p>
+  </div>
+
+  <div class="reveal">
+    <p style="font-size:.9rem;color:var(--muted);margin-bottom:1rem;">
+      ✓ Click each item to check it off as you apply it to your practice.
+    </p>
+    <ul class="checklist" id="maintainChecklist">
+      <li onclick="toggleCheck(this)">
+        <span class="check-box">✓</span>
+        <span><strong>Protect the time block.</strong> Schedule 90-minute deep work blocks and treat them as sacred appointments. Elon Musk time-blocks his entire day in 5-minute increments to protect focus windows.</span>
+      </li>
+      <li onclick="toggleCheck(this)">
+        <span class="check-box">✓</span>
+        <span><strong>Match music to task.</strong> Instrumental music (especially 60–80 BPM) can sustain the rhythmic brain state flow requires. Many composers write to Bach; many coders use ambient or lo-fi. Avoid lyric-heavy music during language tasks.</span>
+      </li>
+      <li onclick="toggleCheck(this)">
+        <span class="check-box">✓</span>
+        <span><strong>Self-adjust the difficulty.</strong> If you feel bored mid-session, increase the challenge (add a constraint, speed up, raise the quality bar). If you feel anxious, break the task into smaller steps. Keep riding the edge.</span>
+      </li>
+      <li onclick="toggleCheck(this)">
+        <span class="check-box">✓</span>
+        <span><strong>Capture stray thoughts — don't chase them.</strong> When unrelated thoughts intrude, write them in a "parking lot" notebook immediately and return to the task. Your brain relaxes knowing the thought isn't lost.</span>
+      </li>
+      <li onclick="toggleCheck(this)">
+        <span class="check-box">✓</span>
+        <span><strong>Maintain physical comfort.</strong> Hunger, thirst, a full bladder, or poor posture will break flow. Eat a light meal beforehand, hydrate, and sit or stand in a position you can hold for 90+ minutes.</span>
+      </li>
+      <li onclick="toggleCheck(this)">
+        <span class="check-box">✓</span>
+        <span><strong>Narrate the micro-process.</strong> Some people sustain flow by quietly narrating their immediate action (internally or whispered). "Now I'm refining this curve… now checking the proportion…" It anchors attention to the present step.</span>
+      </li>
+      <li onclick="toggleCheck(this)">
+        <span class="check-box">✓</span>
+        <span><strong>End at a natural cliffhanger.</strong> Novelist Ernest Hemingway always stopped writing mid-sentence at the end of a session — so re-entry the next day was immediate. Leave the task at a point where you know exactly what comes next.</span>
+      </li>
+    </ul>
+  </div>
+
+  <div class="callout reveal" style="margin-top:2.5rem;">
+    <blockquote>
+      "I only write when I am inspired. Fortunately I am inspired at 9 o'clock every morning."
+    </blockquote>
+    <cite>— William Faulkner, Novelist &amp; Nobel Laureate (on the discipline behind flow)</cite>
+  </div>
+</section>
+
+<hr class="divider" />
+
+<!-- ═══════════════════════════════════════════════════════
+     SECTION 5 — HOW TO RECOVER FLOW
+═══════════════════════════════════════════════════════ -->
+<section id="recover">
+  <div class="reveal">
+    <span class="section-tag">05 — How to Recover Flow</span>
+    <h2 class="section-heading">When the Current Breaks — How to Return</h2>
+    <p class="section-lead">
+      Flow will always be interrupted — a phone call, an unexpected problem, a physical need.
+      The skill isn't avoiding interruptions; it's recovering quickly and without panic.
+    </p>
+  </div>
+
+  <div class="step-grid reveal">
+    <div class="step-card">
+      <div class="step-num">01</div>
+      <h3>Don't Panic or Judge</h3>
+      <p>The moment you notice you've lost flow, resist frustration. Self-judgment burns cognitive energy you need to re-enter. Simply note: "I'm out of flow" — neutrally, like a weather report.</p>
+    </div>
+    <div class="step-card">
+      <div class="step-num">02</div>
+      <h3>Handle the Interruption Cleanly</h3>
+      <p>If something genuine needs attention, deal with it completely. Half-resolved concerns linger in working memory. A two-minute fix fully done is better than a 30-second patch that keeps nagging.</p>
+    </div>
+    <div class="step-card">
+      <div class="step-num">03</div>
+      <h3>Use a Mini Re-Entry Ritual</h3>
+      <p>A condensed version of your entry ritual: a few breaths, reviewing your goal, re-reading the last paragraph written, or one minute of silence. This collapses the 15–20 minute ramp-up to 3–5 minutes for experienced practitioners.</p>
+    </div>
+    <div class="step-card">
+      <div class="step-num">04</div>
+      <h3>Re-Anchor to the Micro-Goal</h3>
+      <p>Ask: "What is the very next action?" Not the whole project — just the next 10 minutes. This narrows attention back to the immediate task and bypasses the overwhelm that often follows interruption.</p>
+    </div>
+    <div class="step-card">
+      <div class="step-num">05</div>
+      <h3>Accept the Shallows Gracefully</h3>
+      <p>Sometimes flow won't come back today. Deep work researcher Cal Newport calls the alternative "shallow work" — still useful, but different. Accept it and schedule the next deep block rather than forcing a state that isn't there.</p>
+    </div>
+    <div class="step-card">
+      <div class="step-num">06</div>
+      <h3>Learn From What Broke It</h3>
+      <p>After the session, ask: "What pulled me out?" A specific app? Hunger? A certain thought pattern? Log it. Over time you'll identify your personal flow-killers and engineer them out of your environment.</p>
+    </div>
+  </div>
+
+  <div class="infobox reveal" style="margin-top:2rem;">
+    <strong>The Elite Recovery:</strong> Navy SEALs train a technique called "box breathing" (4 counts in, 4 hold, 4 out, 4 hold)
+    to rapidly reset after high-stress interruptions and return to sharp focus. It works equally well for knowledge workers
+    recovering from an email chain that broke their concentration.
+  </div>
+
+  <div class="callout reveal" style="margin-top:2rem;">
+    <blockquote>
+      "I have missed more than 9,000 shots in my career. I've lost almost 300 games.
+      Twenty-six times I've been trusted to take the game-winning shot and missed.
+      I've failed over and over again in my life. And that is why I succeed."
+    </blockquote>
+    <cite>— Michael Jordan (on recovering from disruption — whether a turnover or a broken concentration)</cite>
+  </div>
+</section>
+
+<hr class="divider" />
+
+<!-- ═══════════════════════════════════════════════════════
+     SECTION 6 — HIGH ACHIEVERS & FLOW
+═══════════════════════════════════════════════════════ -->
+<section id="achievers">
+  <div class="reveal">
+    <span class="section-tag">06 — High Achievers &amp; Flow</span>
+    <h2 class="section-heading">People Who Built Their Greatness on Flow</h2>
+    <p class="section-lead">
+      The world's most exceptional performers didn't just work harder — they worked in a different
+      mental state. Here are remarkable examples of people whose achievements were deeply shaped
+      by their relationship with flow.
+    </p>
+  </div>
+
+  <div class="achievers-grid reveal">
+
+    <div class="achiever-card">
+      <h3>Steve Jobs</h3>
+      <div class="field">Technology &amp; Design</div>
+      <p>Jobs was famous for his "reality distortion field" — an intense, absorbed focus that pulled
+      everyone into his vision. He designed products in extended creative sessions, famously
+      walking miles while problem-solving. His minimalist aesthetic was born in flow states
+      where only the essential survived his attention.</p>
+    </div>
+
+    <div class="achiever-card">
+      <h3>Serena Williams</h3>
+      <div class="field">Tennis</div>
+      <p>Williams has described moments during Grand Slam matches where the ball appeared to slow
+      down — a classic flow signature. Her legendary match-saving performances came when she
+      entered flow under extreme pressure, turning panic into pure, flowing execution.
+      She has deliberately used rituals before serving to trigger this state.</p>
+    </div>
+
+    <div class="achiever-card">
+      <h3>Albert Einstein</h3>
+      <div class="field">Theoretical Physics</div>
+      <p>Einstein often worked in sustained daydream-like states — spending hours visualizing
+      himself riding alongside a beam of light. His thought experiments, which produced
+      the theory of relativity, were essentially deep flow experiences where imagination
+      and mathematics merged into a single, effortless exploration.</p>
+    </div>
+
+    <div class="achiever-card">
+      <h3>Kobe Bryant</h3>
+      <div class="field">Basketball</div>
+      <p>Bryant's "Mamba Mentality" was a systematic approach to entering flow on command.
+      He arrived hours before teammates, practiced in silence, and developed pre-game
+      rituals designed to drop him into peak focus. Bryant described certain scoring
+      runs as out-of-body experiences — his body executing while his conscious mind
+      stepped back and observed.</p>
+    </div>
+
+    <div class="achiever-card">
+      <h3>Mozart</h3>
+      <div class="field">Classical Music</div>
+      <p>Mozart reportedly composed entire symphonies "in his head" during walks — hearing
+      them fully formed before touching paper. The act of writing was simply transcription.
+      This deep internal flow state, where musical structure appeared complete and
+      effortless, produced over 600 works in his brief 35-year life.</p>
+    </div>
+
+    <div class="achiever-card">
+      <h3>Elon Musk</h3>
+      <div class="field">Engineering &amp; Entrepreneurship</div>
+      <p>Musk is known for his extreme focus sessions — reportedly capable of holding
+      entire rocket engine specifications in working memory simultaneously. His ability
+      to switch between SpaceX, Tesla, and other companies relies on deep, compartmentalized
+      flow sessions where he immerses completely in one domain before switching. Colleagues
+      describe his absorbed problem-solving as almost trance-like.</p>
+    </div>
+
+    <div class="achiever-card">
+      <h3>Simone Biles</h3>
+      <div class="field">Gymnastics</div>
+      <p>Biles executes moves so complex they are named after her — moves judges
+      initially refused to rate because no one else could perform them. She has described
+      competition flow as a state where her training takes over completely, her conscious
+      mind stepping aside. The result: performances of inhuman precision under maximum pressure.</p>
+    </div>
+
+    <div class="achiever-card">
+      <h3>Toni Morrison</h3>
+      <div class="field">Literature</div>
+      <p>Morrison wrote Beloved, Song of Solomon, and other masterworks while working
+      full-time as an editor and raising two children. She wrote before dawn, describing
+      those early morning hours as when her creative self was most accessible — a flow
+      window she protected fiercely. She described her best writing as arriving through
+      her, not from her.</p>
+    </div>
+
+  </div>
+</section>
+
+<hr class="divider" />
+
+<!-- ═══════════════════════════════════════════════════════
+     SECTION 7 — QUICK QUIZ
+═══════════════════════════════════════════════════════ -->
+<section id="quiz">
+  <div class="reveal">
+    <span class="section-tag">07 — Quick Quiz</span>
+    <h2 class="section-heading">Test Your Flow Knowledge</h2>
+    <p class="section-lead">
+      Five quick questions to check your understanding. Good luck.
+    </p>
+  </div>
+
+  <div class="quiz-wrap reveal">
+    <div id="quiz-container">
+      <div class="quiz-q" id="quiz-question"></div>
+      <div class="quiz-options" id="quiz-options"></div>
+      <div class="quiz-feedback" id="quiz-feedback"></div>
+      <button class="quiz-next" id="quiz-next" onclick="nextQuestion()">Next Question →</button>
+    </div>
+    <div class="quiz-score" id="quiz-score">
+      <div class="score-num" id="score-num"></div>
+      <p id="score-msg"></p>
+      <button class="quiz-restart" onclick="restartQuiz()">Restart Quiz</button>
+    </div>
+  </div>
+</section>
+
+<!-- ── SUMMARY / CLOSING ────────────────────────────── -->
+<section style="padding:4rem 0 2rem;">
+  <div class="reveal">
+    <span class="section-tag">Summary</span>
+    <h2 class="section-heading">Your Flow Practice in a Nutshell</h2>
+    <div class="tag-row">
+      <span class="tag">Eliminate distractions</span>
+      <span class="tag">Set clear goals</span>
+      <span class="tag">Balance challenge &amp; skill</span>
+      <span class="tag">Build entry rituals</span>
+      <span class="tag">Protect your time blocks</span>
+      <span class="tag">Recover without judgment</span>
+      <span class="tag">Review what broke it</span>
+      <span class="tag">Practice daily</span>
+    </div>
+    <p style="font-size:1rem;color:var(--muted);max-width:640px;line-height:1.8;">
+      Flow is not a gift reserved for artists and athletes — it is a learnable, trainable
+      mental state available to anyone willing to set the conditions and put in the time.
+      The people on this page weren't born in flow. They built the habits, environments,
+      and rituals that made flow their default operating mode.
+      <br /><br />
+      Start small: one 90-minute distraction-free block tomorrow morning.
+      One clear goal. One ritual. And see what happens.
+    </p>
+  </div>
+</section>
+
+</main>
+
+<footer>
+  <strong>Flow State — The Complete Guide</strong><br />
+  Based on the research of Mihaly Csikszentmihalyi &amp; Steven Kotler.<br />
+  Built as a standalone, open guide. Free to share.
+</footer>
+
+<!-- ── BACK TO TOP ───────────────────────────────────── -->
+<button class="back-top" id="backTop" onclick="window.scrollTo({top:0,behavior:'smooth'})" aria-label="Back to top">↑</button>
+
+<!-- ═══════════════ JAVASCRIPT ══════════════════════════ -->
+<script>
+/* ── Progress Bar ─────────────────────────────────── */
+window.addEventListener('scroll', () => {
+  const winH = document.documentElement.scrollHeight - window.innerHeight;
+  const pct = winH > 0 ? (window.scrollY / winH) * 100 : 0;
+  document.getElementById('progress-bar').style.width = pct + '%';
+  document.getElementById('backTop').classList.toggle('show', window.scrollY > 500);
+});
+
+/* ── Hamburger ────────────────────────────────────── */
+document.getElementById('hamburger').addEventListener('click', function () {
+  this.classList.toggle('open');
+  document.getElementById('mobile-menu').classList.toggle('open');
+});
+document.querySelectorAll('#mobile-menu a').forEach(a => {
+  a.addEventListener('click', () => {
+    document.getElementById('hamburger').classList.remove('open');
+    document.getElementById('mobile-menu').classList.remove('open');
+  });
+});
+
+/* ── Reveal on scroll ─────────────────────────────── */
+const revealObserver = new IntersectionObserver((entries) => {
+  entries.forEach(e => { if (e.isIntersecting) e.target.classList.add('visible'); });
+}, { threshold: 0.07 });
+document.querySelectorAll('.reveal').forEach(el => revealObserver.observe(el));
+
+/* ── Accordion ────────────────────────────────────── */
+function toggleAccordion(btn) {
+  const isOpen = btn.classList.contains('open');
+  // Close all
+  document.querySelectorAll('.accordion-trigger').forEach(b => {
+    b.classList.remove('open');
+    b.nextElementSibling.classList.remove('open');
+  });
+  if (!isOpen) {
+    btn.classList.add('open');
+    btn.nextElementSibling.classList.add('open');
+  }
+}
+
+/* ── Checklist ────────────────────────────────────── */
+function toggleCheck(li) {
+  li.classList.toggle('checked');
+}
+
+/* ── Quiz ─────────────────────────────────────────── */
+const questions = [
+  {
+    q: "What psychologist coined the term 'Flow'?",
+    opts: ["Abraham Maslow", "Mihaly Csikszentmihalyi", "Carl Jung", "Martin Seligman"],
+    correct: 1,
+    explanation: "Mihaly Csikszentmihalyi formally named and researched Flow after decades studying optimal human experience and happiness."
+  },
+  {
+    q: "According to McKinsey research, how much more productive are executives in flow compared to normal?",
+    opts: ["2×", "3×", "5×", "10×"],
+    correct: 2,
+    explanation: "A 10-year McKinsey study found top executives reported being up to 5× more productive when in a flow state."
+  },
+  {
+    q: "The Flow Channel sits between which two states?",
+    opts: ["Joy and Sadness", "Boredom and Anxiety", "Focus and Relaxation", "Sleep and Wakefulness"],
+    correct: 1,
+    explanation: "Flow lives in the narrow band between boredom (too easy) and anxiety (too hard) — where challenge and skill are perfectly balanced."
+  },
+  {
+    q: "Approximately how long does it typically take to enter a flow state from the start of focused work?",
+    opts: ["2–5 minutes", "5–10 minutes", "15–20 minutes", "45–60 minutes"],
+    correct: 2,
+    explanation: "Flow typically takes 15–20 minutes of focused, undisturbed effort to establish. Most people give up during this uncomfortable ramp-up phase."
+  },
+  {
+    q: "What is 'transient hypofrontality' in the context of flow?",
+    opts: [
+      "A breathing technique to enter flow",
+      "The temporary deactivation of the prefrontal cortex during flow, silencing the inner critic",
+      "The feeling of time slowing down",
+      "A rapid heartbeat during peak performance"
+    ],
+    correct: 1,
+    explanation: "Transient hypofrontality means the prefrontal cortex (seat of self-criticism and rule-following) partially deactivates during flow, freeing creativity and pattern recognition."
+  }
+];
+
+let current = 0;
+let score = 0;
+let answered = false;
+
+function renderQuestion() {
+  const q = questions[current];
+  document.getElementById('quiz-question').textContent = `Question ${current + 1} of ${questions.length}: ${q.q}`;
+  const opts = document.getElementById('quiz-options');
+  opts.innerHTML = '';
+  q.opts.forEach((opt, i) => {
+    const btn = document.createElement('button');
+    btn.className = 'quiz-opt';
+    btn.textContent = opt;
+    btn.onclick = () => selectAnswer(i, btn);
+    opts.appendChild(btn);
+  });
+  document.getElementById('quiz-feedback').className = 'quiz-feedback';
+  document.getElementById('quiz-feedback').textContent = '';
+  document.getElementById('quiz-next').className = 'quiz-next';
+  answered = false;
+}
+
+function selectAnswer(idx, btn) {
+  if (answered) return;
+  answered = true;
+  const q = questions[current];
+  const allBtns = document.querySelectorAll('.quiz-opt');
+  allBtns[q.correct].classList.add('correct');
+  const fb = document.getElementById('quiz-feedback');
+  if (idx === q.correct) {
+    score++;
+    btn.classList.add('correct');
+    fb.textContent = '✓ Correct! ' + q.explanation;
+    fb.className = 'quiz-feedback show good';
+  } else {
+    btn.classList.add('wrong');
+    fb.textContent = '✗ Not quite. ' + q.explanation;
+    fb.className = 'quiz-feedback show bad';
+  }
+  document.getElementById('quiz-next').className = 'quiz-next show';
+}
+
+function nextQuestion() {
+  current++;
+  if (current >= questions.length) {
+    showScore();
+  } else {
+    renderQuestion();
+  }
+}
+
+function showScore() {
+  document.getElementById('quiz-container').style.display = 'none';
+  const scoreEl = document.getElementById('quiz-score');
+  scoreEl.className = 'quiz-score show';
+  document.getElementById('score-num').textContent = score + '/' + questions.length;
+  const msgs = [
+    "Keep reading — the guide has everything you need!",
+    "Good start! Re-read the sections you found tricky.",
+    "Solid understanding. You're building your flow knowledge.",
+    "Great job! You clearly understand the fundamentals.",
+    "Perfect score. You are ready to engineer your flow practice."
+  ];
+  document.getElementById('score-msg').textContent = msgs[score] || msgs[msgs.length - 1];
+}
+
+function restartQuiz() {
+  current = 0; score = 0; answered = false;
+  document.getElementById('quiz-container').style.display = 'block';
+  document.getElementById('quiz-score').className = 'quiz-score';
+  renderQuestion();
+}
+
+renderQuestion();
+</script>
+</body>
+</html>
